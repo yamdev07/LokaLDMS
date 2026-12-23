@@ -1,4 +1,6 @@
 """Événements, réservations, lignes et options (Section 05)."""
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -173,3 +175,42 @@ class ReservationLine(models.Model):
     @property
     def is_pack(self) -> bool:
         return self.pack_id is not None
+
+
+class SignatureRequest(models.Model):
+    """Fiche de réservation à faire remplir et signer par le client via un lien public.
+
+    L'agent génère un jeton unique (non devinable) ; le client ouvre le lien sans
+    compte, confirme ses informations, accepte les conditions et signe au doigt.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "En attente"
+        SIGNED = "signed", "Signée"
+
+    reservation = models.OneToOneField(
+        Reservation, on_delete=models.CASCADE, related_name="signature_request"
+    )
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+
+    # Informations confirmées / complétées par le client signataire.
+    signer_name = models.CharField("nom du signataire", max_length=200, blank=True)
+    signer_phone = models.CharField("téléphone", max_length=30, blank=True)
+    signer_email = models.EmailField("email", blank=True)
+    signer_address = models.TextField("adresse", blank=True)
+    accepted_terms = models.BooleanField("conditions acceptées", default=False)
+
+    signature = models.ImageField("signature", upload_to="signatures/%Y/%m/", null=True, blank=True)
+    signed_at = models.DateTimeField("signée le", null=True, blank=True)
+    signed_ip = models.GenericIPAddressField("IP du signataire", null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "demande de signature"
+        verbose_name_plural = "demandes de signature"
+
+    def __str__(self) -> str:
+        return f"Fiche {self.reservation.code} — {self.get_status_display()}"

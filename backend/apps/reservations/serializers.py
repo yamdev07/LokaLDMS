@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Event, Reservation, ReservationLine
+from .models import Event, Reservation, ReservationLine, SignatureRequest
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -194,6 +194,59 @@ class ReservationWriteSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         return ReservationSerializer(instance, context=self.context).data
+
+
+class SignatureRequestSerializer(serializers.ModelSerializer):
+    """Vue interne de l'état de la fiche à signer (jeton, statut, signature)."""
+
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    signature_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SignatureRequest
+        fields = [
+            "token",
+            "status",
+            "status_display",
+            "signer_name",
+            "signer_phone",
+            "signer_email",
+            "signer_address",
+            "accepted_terms",
+            "signature_url",
+            "signed_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_signature_url(self, obj) -> str | None:
+        if not obj.signature:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.signature.url) if request else obj.signature.url
+
+
+class FicheSignSerializer(serializers.Serializer):
+    """Données soumises par le client lorsqu'il remplit et signe la fiche."""
+
+    signer_name = serializers.CharField(max_length=200)
+    signer_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    signer_email = serializers.EmailField(required=False, allow_blank=True)
+    signer_address = serializers.CharField(required=False, allow_blank=True)
+    accept_terms = serializers.BooleanField()
+    signature = serializers.CharField()  # image PNG en data URL (base64)
+
+    def validate_accept_terms(self, value):
+        if not value:
+            raise serializers.ValidationError("Vous devez accepter les conditions.")
+        return value
+
+    def validate_signature(self, value):
+        if not value.startswith("data:image/"):
+            raise serializers.ValidationError("Format de signature invalide.")
+        if len(value) > 2_000_000:
+            raise serializers.ValidationError("Signature trop volumineuse.")
+        return value
 
 
 class AvailabilityQuerySerializer(serializers.Serializer):

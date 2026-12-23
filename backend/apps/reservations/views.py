@@ -1,18 +1,28 @@
+import base64
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from apps.accounts.models import Role
 from apps.accounts.permissions import IsInternalStaff, role_required
+from apps.billing.financials import compute_amounts
 
 from .availability import article_availability, check_availability, expand_line_needs
-from .models import Reservation
+from .models import Reservation, SignatureRequest
 from .serializers import (
     AvailabilityQuerySerializer,
+    FicheSignSerializer,
     ReservationSerializer,
     ReservationWriteSerializer,
+    SignatureRequestSerializer,
 )
 from .services import (
     cancel_reservation,
@@ -84,7 +94,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in (
             "create", "update", "partial_update", "destroy",
-            "confirm", "option", "quote", "cancel",
+            "confirm", "option", "quote", "cancel", "signature",
         ):
             return [ManageReservation()]
         if self.action in ("availability", "calendar"):
@@ -116,6 +126,18 @@ class ReservationViewSet(viewsets.ModelViewSet):
             self.get_object(), reason=request.data.get("reason", ""), request=request
         )
         return Response(ReservationSerializer(reservation, context={"request": request}).data)
+
+    # ----- Fiche à signer -----
+    @action(detail=True, methods=["get", "post"], url_path="signature")
+    def signature(self, request, pk=None):
+        """État de la fiche à signer ; POST crée la demande (jeton) si absente."""
+        reservation = self.get_object()
+        sr = SignatureRequest.objects.filter(reservation=reservation).first()
+        if request.method == "POST" and sr is None:
+            sr = SignatureRequest.objects.create(reservation=reservation)
+        if sr is None:
+            return Response({"status": "none"})
+        return Response(SignatureRequestSerializer(sr, context={"request": request}).data)
 
     # ----- Disponibilité et planning -----
     @action(detail=False, methods=["post"], url_path="availability")
@@ -156,3 +178,135 @@ class ReservationViewSet(viewsets.ModelViewSet):
         )
         serializer = self.get_serializer(qs, many=True)
         return Response(serializer.data)
+
+
+# ============================================================
+# Fiche publique : le client remplit et signe via un lien à jeton
+# ============================================================
+def _fiche_payload(sr: SignatureRequest, request) -> dict:
+    res = sr.reservation
+    client = res.client
+    event = res.event
+    amounts = compute_amounts(res.total_location)
+    rules = settings.BUSINESS_RULES
+    signature_url = (
+        request.build_absolute_uri(sr.signature.url) if sr.signature else None
+    )
+    return {
+        "company": {
+            "name": "Louange Divine Multiservices",
+            "tagline": "Événementiel • Commerce",
+        },
+        "status": sr.status,
+        "status_display": sr.get_status_display(),
+        "signed_at": sr.signed_at,
+        "signature_url": signature_url,
+        "reservation": {
+            "code": res.code,
+            "status_display": res.get_status_display(),
+            "start": res.start,
+            "end": res.end,
+            "total_location": res.total_location,
+            "event": (
+                {
+                    "nature_display": event.get_nature_display(),
+                    "date": event.date,
+                    "address": event.address,
+                    "guest_count": event.guest_count,
+                }
+                if event
+                else None
+            ),
+            "lines": [
+                {
+                    "label": line.label,
+                    "quantity": line.quantity,
+                    "unit_price": line.unit_price,
+                    "line_total": line.line_total,
+                    "is_pack": line.is_pack,
+                }
+                for line in res.lines.all()
+            ],
+        },
+        "financials": {
+            "total_location": amounts["total_location"],
+            "deposit_amount": amounts["deposit_amount"],
+            "balance_amount": amounts["balance_amount"],
+            "caution_amount": amounts["caution_amount"],
+            "pickup_total": amounts["pickup_total"],
+            "deposit_rate": amounts["deposit_rate"],
+            "caution_multiplier": amounts["caution_multiplier"],
+        },
+        "rules": {
+            "late_fee_rate": rules.get("LATE_FEE_RATE"),
+            "unpaid_penalty_rate": rules.get("UNPAID_PENALTY_RATE"),
+        },
+        "signer": {
+            "name": sr.signer_name or client.name,
+            "phone": sr.signer_phone or client.phone,
+            "email": sr.signer_email or client.email,
+            "address": sr.signer_address or client.address,
+        },
+    }
+
+
+class FichePublicView(APIView):
+    """Consultation publique de la fiche (lien à jeton, sans compte)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, token):
+        sr = get_object_or_404(
+            SignatureRequest.objects.select_related("reservation__client", "reservation__event"),
+            token=token,
+        )
+        return Response(_fiche_payload(sr, request))
+
+
+class FicheSignView(APIView):
+    """Le client remplit ses informations et signe (data URL PNG)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request, token):
+        sr = get_object_or_404(SignatureRequest, token=token)
+        if sr.status == SignatureRequest.Status.SIGNED:
+            return Response(
+                {"detail": "Cette fiche a déjà été signée."}, status=409
+            )
+        serializer = FicheSignSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        _, _, b64 = data["signature"].partition(",")
+        try:
+            raw = base64.b64decode(b64)
+        except Exception:
+            return Response({"signature": "Signature illisible."}, status=400)
+
+        sr.signer_name = data["signer_name"]
+        sr.signer_phone = data.get("signer_phone", "")
+        sr.signer_email = data.get("signer_email", "")
+        sr.signer_address = data.get("signer_address", "")
+        sr.accepted_terms = True
+        sr.signature.save(f"sign_{sr.token}.png", ContentFile(raw), save=False)
+        sr.status = SignatureRequest.Status.SIGNED
+        sr.signed_at = timezone.now()
+        sr.signed_ip = request.META.get("REMOTE_ADDR")
+        sr.save()
+
+        # Le client est la source de ses coordonnées : on met à jour celles fournies.
+        client = sr.reservation.client
+        updated = []
+        if data.get("signer_phone"):
+            client.phone = data["signer_phone"]; updated.append("phone")
+        if data.get("signer_email"):
+            client.email = data["signer_email"]; updated.append("email")
+        if data.get("signer_address"):
+            client.address = data["signer_address"]; updated.append("address")
+        if updated:
+            client.save(update_fields=updated)
+
+        return Response(_fiche_payload(sr, request))
