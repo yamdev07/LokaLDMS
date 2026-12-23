@@ -9,6 +9,7 @@ const FINANCE: RoleCode[] = ['agent', 'caisse', 'gerant']
 
 const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { bare: true } },
+  { path: '/fiche/:token', name: 'fiche', component: () => import('@/views/FicheSignatureView.vue'), meta: { bare: true } },
   {
     path: '/',
     component: AppLayout,
