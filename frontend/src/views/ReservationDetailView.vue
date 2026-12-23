@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import api, { errorMessage } from '@/api/client'
 import ModalDialog from '@/components/ModalDialog.vue'
@@ -18,9 +18,14 @@ const res = ref<Reservation | null>(null)
 const fin = ref<FinancialSummary | null>(null)
 const payments = ref<Payment[]>([])
 const quotes = ref<any[]>([])
+const sig = ref<any>(null)
 const loading = ref(true)
 const error = ref('')
 const notice = ref('')
+
+const ficheUrl = computed(() =>
+  sig.value?.token ? `${window.location.origin}/fiche/${sig.value.token}` : '',
+)
 
 async function loadAll() {
   loading.value = true
@@ -36,6 +41,12 @@ async function loadAll() {
     } catch { /* non-finance role */ }
     if (auth.hasRole('agent', 'caisse', 'gerant')) {
       quotes.value = (await api.get('/quotes/', { params: { reservation: id } })).data.results
+    }
+    if (canManage) {
+      try {
+        const s = (await api.get(`/reservations/${id}/signature/`)).data
+        sig.value = s && s.status && s.status !== 'none' ? s : null
+      } catch { sig.value = null }
     }
   } catch (e) {
     error.value = errorMessage(e)
@@ -106,6 +117,26 @@ async function generateReturn() {
     const { data } = await api.post('/return-notes/generate/', { reservation: id })
     notice.value = `Fiche de retour ${data.number} générée.`
   } catch (e) { error.value = errorMessage(e) }
+}
+
+// ---- Fiche à signer ----
+async function generateLink() {
+  error.value = ''; notice.value = ''
+  try {
+    const { data } = await api.post(`/reservations/${id}/signature/`)
+    sig.value = data
+    notice.value = 'Lien de signature généré. Envoyez-le au client.'
+  } catch (e) { error.value = errorMessage(e) }
+}
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(ficheUrl.value)
+    notice.value = 'Lien copié dans le presse-papiers.'
+  } catch { notice.value = ficheUrl.value }
+}
+function waShare() {
+  const msg = `Bonjour, merci de remplir et signer votre fiche de réservation ${res.value?.code} : ${ficheUrl.value}`
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank')
 }
 
 const PAY_KINDS = [
@@ -221,6 +252,36 @@ const PAY_KINDS = [
             </tbody>
           </table>
           <div v-else class="empty">Aucun devis.</div>
+        </div>
+
+        <div class="card mb-2" v-if="canManage">
+          <div class="card-header"><h3 style="margin:0">Fiche à signer (client)</h3>
+            <span v-if="sig" class="badge" :class="sig.status === 'signed' ? 'badge-success' : 'badge-warn'">
+              {{ sig.status === 'signed' ? 'Signée' : 'En attente' }}</span>
+          </div>
+          <div class="card-pad">
+            <template v-if="!sig">
+              <p class="muted" style="margin:0 0 12px">Générez un lien à envoyer au client : il remplit ses informations et signe en ligne (au doigt sur mobile).</p>
+              <button class="btn" @click="generateLink">Générer le lien de signature</button>
+            </template>
+            <template v-else>
+              <div class="field" style="margin-bottom:10px">
+                <label>Lien à envoyer au client</label>
+                <input :value="ficheUrl" readonly @focus="($event.target as HTMLInputElement).select()" />
+              </div>
+              <div class="row row-wrap">
+                <button class="btn btn-sm" @click="copyLink">Copier le lien</button>
+                <button class="btn btn-ghost btn-sm" @click="waShare">Partager via WhatsApp</button>
+                <a class="btn btn-ghost btn-sm" :href="ficheUrl" target="_blank" rel="noopener">Ouvrir</a>
+              </div>
+              <template v-if="sig.status === 'signed'">
+                <hr style="border:none;border-top:1px solid var(--line);margin:12px 0" />
+                <p style="margin:0 0 8px">Signée par <strong>{{ sig.signer_name }}</strong> le {{ formatDateTime(sig.signed_at) }}</p>
+                <img v-if="sig.signature_url" :src="sig.signature_url" alt="Signature"
+                     style="max-width:100%;border:1px solid var(--line);border-radius:7px;background:#fff" />
+              </template>
+            </template>
+          </div>
         </div>
 
         <div class="card" v-if="canWarehouse">
