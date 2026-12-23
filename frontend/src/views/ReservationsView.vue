@@ -3,8 +3,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { errorMessage } from '@/api/client'
 import ModalDialog from '@/components/ModalDialog.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { useAuth } from '@/stores/auth'
-import { fcfa, formatDateTime, statusBadgeClass, toInputDateTime } from '@/utils/format'
+import { fcfa, formatDate, formatDateTime, statusBadgeClass, toInputDateTime } from '@/utils/format'
 import type { Article, Client, Pack, Paginated, Reservation } from '@/types'
 
 const auth = useAuth()
@@ -22,6 +23,61 @@ const STATUSES = [
   ['draft', 'Demande'], ['quote', 'Devis'], ['option', 'En option'],
   ['confirmed', 'Confirmée'], ['cancelled', 'Annulée'], ['closed', 'Clôturée'],
 ]
+
+// ---- Calendrier ----
+const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
+const today = new Date(); today.setHours(0, 0, 0, 0)
+const viewYear = ref(today.getFullYear())
+const viewMonth = ref(today.getMonth())
+function prevMonth() {
+  if (viewMonth.value === 0) { viewMonth.value = 11; viewYear.value-- } else viewMonth.value--
+}
+function nextMonth() {
+  if (viewMonth.value === 11) { viewMonth.value = 0; viewYear.value++ } else viewMonth.value++
+}
+function ymd(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const dayStatus = computed(() => {
+  const map: Record<string, 'reserved' | 'pending'> = {}
+  for (const r of reservations.value) {
+    const s = new Date(r.start); const e = new Date(r.end)
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) continue
+    const committing = ['confirmed', 'option'].includes(r.status)
+    const pending = ['draft', 'quote'].includes(r.status)
+    if (!committing && !pending) continue
+    const cur = new Date(s); cur.setHours(0, 0, 0, 0)
+    const end = new Date(e); end.setHours(0, 0, 0, 0)
+    let guard = 0
+    while (cur <= end && guard < 400) {
+      const k = ymd(cur)
+      if (committing) map[k] = 'reserved'
+      else if (map[k] !== 'reserved') map[k] = 'pending'
+      cur.setDate(cur.getDate() + 1); guard++
+    }
+  }
+  return map
+})
+const calendarCells = computed(() => {
+  const first = new Date(viewYear.value, viewMonth.value, 1)
+  const startOffset = (first.getDay() + 6) % 7
+  const gridStart = new Date(first); gridStart.setDate(1 - startOffset)
+  const cells: { date: Date; inMonth: boolean; key: string }[] = []
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart); d.setDate(gridStart.getDate() + i)
+    cells.push({ date: d, inMonth: d.getMonth() === viewMonth.value, key: ymd(d) })
+  }
+  return cells
+})
+const isToday = (d: Date) => ymd(d) === ymd(today)
+
+const upcoming = computed(() =>
+  reservations.value
+    .filter((r) => new Date(r.start) >= today && !['cancelled', 'refused', 'expired'].includes(r.status))
+    .sort((a, b) => +new Date(a.start) - +new Date(b.start))
+    .slice(0, 6),
+)
 
 // ---- Création ----
 const showModal = ref(false)
@@ -155,7 +211,6 @@ async function save() {
   }
 }
 
-// Défaut : fin = début + 48h quand on saisit le début
 function onStartChange() {
   if (form.start && !form.end) {
     const d = new Date(form.start)
@@ -166,12 +221,65 @@ function onStartChange() {
 </script>
 
 <template>
-  <div class="row mb-2">
-    <h1 style="margin:0">Réservations</h1>
-    <div class="spacer"></div>
-    <button v-if="canManage" class="btn" @click="openNew">+ Nouvelle réservation</button>
+  <div class="page-head">
+    <div>
+      <h1>Réservations</h1>
+      <div class="sub">Gérez vos réservations et événements</div>
+    </div>
+    <button v-if="canManage" class="btn btn-gold" @click="openNew">
+      <AppIcon name="plus" :size="17" /> Nouvelle réservation
+    </button>
   </div>
 
+  <!-- Calendrier + à venir -->
+  <div class="resa-top mb-2">
+    <div class="card card-pad">
+      <div class="cal-head">
+        <button class="icon-nav" @click="prevMonth" aria-label="Mois précédent"><AppIcon name="chevron-left" :size="18" /></button>
+        <strong>{{ MONTHS[viewMonth] }} {{ viewYear }}</strong>
+        <button class="icon-nav" @click="nextMonth" aria-label="Mois suivant"><AppIcon name="chevron-right" :size="18" /></button>
+      </div>
+      <div class="cal-grid">
+        <div v-for="w in WEEKDAYS" :key="w" class="cal-wd">{{ w }}</div>
+        <div
+          v-for="c in calendarCells"
+          :key="c.key"
+          class="cal-day"
+          :class="[dayStatus[c.key], { out: !c.inMonth, today: isToday(c.date) }]"
+        >{{ c.date.getDate() }}</div>
+      </div>
+      <div class="legend-row">
+        <span class="lg"><i class="d reserved"></i>Réservé</span>
+        <span class="lg"><i class="d pending"></i>En attente</span>
+        <span class="lg"><i class="d free"></i>Disponible</span>
+      </div>
+    </div>
+
+    <div class="card card-pad">
+      <h3 style="margin:0 0 6px">Événements à venir</h3>
+      <div v-if="loading" class="empty"><span class="spin"></span></div>
+      <div v-else-if="!upcoming.length" class="empty">Aucun événement à venir.</div>
+      <template v-else>
+        <div
+          v-for="r in upcoming"
+          :key="r.id"
+          class="ev-row"
+          style="cursor:pointer"
+          @click="router.push(`/reservations/${r.id}`)"
+        >
+          <div class="ev-thumb media-1"><AppIcon name="calendar" :size="22" /></div>
+          <div class="ev-main">
+            <div class="ev-title">{{ r.client_name }}</div>
+            <div class="ev-meta"><AppIcon name="clock" :size="13" /> {{ formatDate(r.start) }}</div>
+            <div class="ev-meta" v-if="r.event?.address"><AppIcon name="pin" :size="13" /> {{ r.event.address }}</div>
+          </div>
+          <span class="badge" :class="statusBadgeClass(r.status)">{{ r.status_display }}</span>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- Filtres + liste -->
   <div class="card card-pad mb-2 row row-wrap">
     <input v-model="search" placeholder="Rechercher (code, client)…" style="max-width:300px" @keyup.enter="load" />
     <select v-model="statusFilter" style="max-width:200px" @change="load">
@@ -293,3 +401,31 @@ function onStartChange() {
     </template>
   </ModalDialog>
 </template>
+
+<style scoped>
+.resa-top { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+.cal-head { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 12px; }
+.cal-head strong { color: var(--navy); font-size: 1.05rem; }
+.icon-nav {
+  border: none; background: #f1f4f9; border-radius: 8px; width: 30px; height: 30px;
+  display: grid; place-items: center; cursor: pointer; color: var(--navy);
+}
+.icon-nav:hover { background: #e4e9f2; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.cal-day {
+  aspect-ratio: 1 / 1; display: grid; place-items: center; border-radius: 8px;
+  font-size: 0.82rem; font-weight: 600; color: var(--ink); background: #f7f9fc;
+}
+.cal-day.out { color: var(--muted); opacity: 0.4; background: transparent; }
+.cal-day.reserved { background: #3b5bdb; color: #fff; }
+.cal-day.pending { background: var(--warn-bg); color: var(--warn); }
+.cal-day.today { outline: 2px solid var(--gold); outline-offset: -2px; }
+.legend-row { display: flex; gap: 18px; justify-content: center; margin-top: 14px; }
+.lg { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.lg .d { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.lg .d.reserved { background: #3b5bdb; }
+.lg .d.pending { background: var(--gold); }
+.lg .d.free { background: #dfe5ee; }
+@media (max-width: 900px) { .resa-top { grid-template-columns: 1fr; } }
+</style>
