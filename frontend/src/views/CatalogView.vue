@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import api, { errorMessage } from '@/api/client'
 import { fcfa } from '@/utils/format'
 import type { Article, Category, Pack, Paginated } from '@/types'
+import AppIcon from '@/components/AppIcon.vue'
 
 type CatalogItem =
   | { kind: 'article'; id: number; ref: string; name: string; price: number; category: string }
   | { kind: 'pack'; id: number; ref: string; name: string; price: number; category: string }
 
+const route = useRoute()
 const articles = ref<Article[]>([])
 const packs = ref<Pack[]>([])
 const categories = ref<Category[]>([])
@@ -19,6 +22,8 @@ const activeCategory = ref<number | 'all' | 'packs'>('all')
 const cart = ref<Record<string, { item: CatalogItem; qty: number }>>({})
 
 onMounted(async () => {
+  const q = route.query.q
+  if (typeof q === 'string') search.value = q
   try {
     const [a, p, c] = await Promise.all([
       api.get<Paginated<Article>>('/articles/', { params: { page_size: 100 } }),
@@ -59,9 +64,20 @@ const filtered = computed(() => {
   })
 })
 
-function key(it: CatalogItem) {
-  return `${it.kind}-${it.id}`
+const MEDIAS = ['media-1', 'media-2', 'media-3', 'media-4', 'media-5', 'media-6']
+function visual(it: CatalogItem): { icon: string; media: string } {
+  if (it.kind === 'pack') return { icon: 'layers', media: 'media-3' }
+  const c = it.category.toLowerCase()
+  if (c.includes('chaise')) return { icon: 'chair', media: 'media-1' }
+  if (c.includes('table')) return { icon: 'table', media: 'media-2' }
+  if (c.includes('son')) return { icon: 'speaker', media: 'media-3' }
+  if (c.includes('déco') || c.includes('deco')) return { icon: 'sparkles', media: 'media-4' }
+  if (c.includes('tente') || c.includes('barnum') || c.includes('chapiteau')) return { icon: 'home', media: 'media-5' }
+  const h = [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)
+  return { icon: 'box', media: MEDIAS[h % MEDIAS.length] }
 }
+
+function key(it: CatalogItem) { return `${it.kind}-${it.id}` }
 function add(it: CatalogItem) {
   const k = key(it)
   if (cart.value[k]) cart.value[k].qty += 1
@@ -72,38 +88,56 @@ function setQty(k: string, qty: number) {
   else cart.value[k].qty = qty
 }
 const cartLines = computed(() => Object.entries(cart.value).map(([k, v]) => ({ k, ...v })))
-const estimate = computed(() =>
-  cartLines.value.reduce((sum, l) => sum + l.item.price * l.qty, 0),
-)
+const estimate = computed(() => cartLines.value.reduce((sum, l) => sum + l.item.price * l.qty, 0))
 </script>
 
 <template>
   <div class="catalog">
     <div class="catalog-main">
-      <h1>Catalogue de location</h1>
-      <p class="muted mb-2">Vaisselle et matériel de réception — tarifs TTC en FCFA.</p>
+      <div class="page-head">
+        <div>
+          <h1>Catalogue du matériel</h1>
+          <div class="sub">Vaisselle et matériel de réception — tarifs TTC en FCFA.</div>
+        </div>
+      </div>
 
-      <div class="filters card card-pad mb-2">
-        <input v-model="search" placeholder="Rechercher un article ou un pack…" />
+      <div class="filterbar mb-2">
         <div class="chips">
-          <button class="chip" :class="{ on: activeCategory === 'all' }" @click="activeCategory = 'all'">Tout</button>
-          <button class="chip" :class="{ on: activeCategory === 'packs' }" @click="activeCategory = 'packs'">Packs</button>
+          <button class="chip" :class="{ active: activeCategory === 'all' }" @click="activeCategory = 'all'">Tous</button>
+          <button class="chip" :class="{ active: activeCategory === 'packs' }" @click="activeCategory = 'packs'">Packs</button>
           <button v-for="c in categories" :key="c.id" class="chip"
-                  :class="{ on: activeCategory === c.id }" @click="activeCategory = c.id">{{ c.name }}</button>
+                  :class="{ active: activeCategory === c.id }" @click="activeCategory = c.id">{{ c.name }}</button>
+        </div>
+        <div class="search catalog-search">
+          <AppIcon name="search" :size="17" />
+          <input v-model="search" placeholder="Rechercher…" />
         </div>
       </div>
 
       <div v-if="loading" class="empty"><span class="spin"></span> Chargement du catalogue…</div>
       <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
       <div v-else class="grid grid-3">
-        <div v-for="it in filtered" :key="key(it)" class="card product">
-          <div class="product-body">
-            <span class="badge badge-muted">{{ it.kind === 'pack' ? 'Pack' : it.category }}</span>
-            <h3>{{ it.name }}</h3>
-            <div class="price">{{ it.price > 0 ? fcfa(it.price) : 'Sur devis' }}</div>
-            <div class="muted ref">Réf. {{ it.ref }}</div>
+        <div v-for="it in filtered" :key="key(it)" class="card prod">
+          <div class="prod-media" :class="visual(it).media">
+            <AppIcon :name="visual(it).icon" :size="40" :stroke="1.5" />
           </div>
-          <button class="btn btn-sm btn-gold" @click="add(it)" :disabled="it.price <= 0">Ajouter</button>
+          <div class="prod-body">
+            <span class="prod-cat">{{ it.kind === 'pack' ? 'Pack' : it.category }}</span>
+            <div class="prod-title">{{ it.name }}</div>
+            <div class="row" style="justify-content:space-between; margin-top:auto">
+              <span class="badge badge-success">Disponible</span>
+              <span class="muted" style="font-size:.74rem">Réf. {{ it.ref }}</span>
+            </div>
+            <div class="row" style="justify-content:space-between; align-items:flex-end; margin-top:6px">
+              <div class="price">
+                {{ it.price > 0 ? fcfa(it.price) : 'Sur devis' }}
+                <small v-if="it.price > 0">/ location</small>
+              </div>
+              <button class="btn btn-sm btn-gold" @click="add(it)" :disabled="it.price <= 0" aria-label="Ajouter">
+                <AppIcon name="cart" :size="16" />
+              </button>
+            </div>
+          </div>
         </div>
         <div v-if="!filtered.length" class="empty" style="grid-column:1/-1">Aucun résultat.</div>
       </div>
@@ -135,18 +169,9 @@ const estimate = computed(() =>
 
 <style scoped>
 .catalog { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
-.filters input { margin-bottom: 12px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
-  padding: 6px 12px; border: 1px solid var(--line); background: #fff;
-  border-radius: 999px; font-size: 0.82rem; cursor: pointer; color: var(--muted); width: auto;
-}
-.chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-.product { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; gap: 12px; }
-.product h3 { margin: 8px 0 4px; font-size: 1rem; }
-.price { font-size: 1.15rem; font-weight: 700; color: var(--navy); }
-.ref { font-size: 0.76rem; }
-.cart { position: sticky; top: 24px; }
+.filterbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.catalog-search { max-width: 240px; }
+.cart { position: sticky; top: 86px; }
 .cart-line { display: grid; grid-template-columns: 1fr 64px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .cart-name { font-size: 0.86rem; }
 .cart-total { font-size: 0.85rem; font-weight: 600; }
