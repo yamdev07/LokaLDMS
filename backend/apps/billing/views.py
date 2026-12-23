@@ -2,7 +2,7 @@ from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -25,16 +25,32 @@ from .serializers import (
 Finance = role_required(Role.Code.AGENT, Role.Code.CAISSE, Role.Code.GERANT)
 Cashier = role_required(Role.Code.CAISSE, Role.Code.GERANT)
 Gerant = role_required(Role.Code.GERANT)
+FINANCE_ROLE_SET = {Role.Code.AGENT, Role.Code.CAISSE, Role.Code.GERANT}
+
+
+class FinanceOrClientRead(BasePermission):
+    """Lecture des pièces financières : rôles finance, ou client pour ses propres pièces.
+
+    Les rôles terrain (magasinier, livreur) n'accèdent pas aux données financières (T06).
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_superuser or user.role_codes.intersection(FINANCE_ROLE_SET):
+            return True
+        return not user.is_staff_member  # client self-service (filtré par get_queryset)
 
 
 class _ClientScopedMixin:
-    """Lecture : membres internes = tout ; client = ses propres pièces."""
+    """Lecture : rôles finance = tout ; client = ses propres pièces."""
 
     write_permission = Finance
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
-            return [IsAuthenticated()]
+            return [FinanceOrClientRead()]
         return [self.write_permission()]
 
     def _scope(self, qs):
@@ -187,7 +203,9 @@ class FinancialSummaryView(APIView):
     def get(self, request, reservation_id):
         reservation = get_object_or_404(Reservation, pk=reservation_id)
         user = request.user
-        if not user.is_staff_member and reservation.client.user_id != user.id:
+        is_finance = user.is_superuser or user.role_codes.intersection(FINANCE_ROLE_SET)
+        is_owner = reservation.client.user_id == user.id
+        if not (is_finance or is_owner):
             from rest_framework.exceptions import PermissionDenied
 
             raise PermissionDenied("Accès refusé.")

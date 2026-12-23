@@ -2,6 +2,8 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from rest_framework.permissions import IsAuthenticated
+
 from apps.accounts.models import Role
 from apps.accounts.permissions import IsInternalStaff, role_required
 
@@ -37,7 +39,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     - Client : accès uniquement à ses propres réservations.
     """
 
-    permission_classes = [IsInternalStaff]
+    permission_classes = [IsAuthenticated]
     filterset_fields = ["status", "logistics_status", "client"]
     search_fields = ["code", "client__name", "notes"]
     ordering_fields = ["start", "created_at"]
@@ -85,7 +87,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
             "confirm", "option", "quote", "cancel",
         ):
             return [ManageReservation()]
-        return [IsInternalStaff()]
+        if self.action in ("availability", "calendar"):
+            return [IsInternalStaff()]
+        return [IsAuthenticated()]
 
     # ----- Transitions -----
     @action(detail=True, methods=["post"])
