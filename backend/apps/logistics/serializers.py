@@ -62,6 +62,20 @@ class DepartureNoteSerializer(serializers.ModelSerializer):
             DepartureLine.objects.create(note=note, **line)
         return note
 
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        if instance.validated:
+            raise serializers.ValidationError("Un bon validé n'est plus modifiable.")
+        lines = validated_data.pop("lines", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if lines is not None:
+            instance.lines.all().delete()
+            for line in lines:
+                DepartureLine.objects.create(note=instance, **line)
+        return instance
+
 
 class ReturnLineSerializer(serializers.ModelSerializer):
     article_name = serializers.CharField(source="article.name", read_only=True)
@@ -97,6 +111,20 @@ class ReturnNoteSerializer(serializers.ModelSerializer):
         for line in lines:
             ReturnLine.objects.create(note=note, **line)
         return note
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        if instance.validated:
+            raise serializers.ValidationError("Une fiche validée n'est plus modifiable.")
+        lines = validated_data.pop("lines", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if lines is not None:
+            instance.lines.all().delete()
+            for line in lines:
+                ReturnLine.objects.create(note=instance, **line)
+        return instance
 
 
 class IncidentSerializer(serializers.ModelSerializer):
