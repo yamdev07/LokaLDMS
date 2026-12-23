@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    DashboardView,
     ExtraChargeViewSet,
     FinancialSummaryView,
     InvoiceViewSet,
@@ -21,4 +22,5 @@ urlpatterns = router.urls + [
         FinancialSummaryView.as_view(),
         name="reservation-financials",
     ),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
 ]

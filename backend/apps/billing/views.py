@@ -7,12 +7,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Role
-from apps.accounts.permissions import role_required
+from apps.accounts.permissions import IsInternalStaff, role_required
 from apps.accounts.services import record_audit
 from apps.reservations.models import Reservation
 from apps.reservations.services import confirm_reservation
 
 from .financials import compute_amounts, reservation_financials
+from .reports import dashboard_metrics
 from .models import ExtraCharge, Invoice, Payment, Quote
 from .serializers import (
     ExtraChargeSerializer,
@@ -191,3 +192,12 @@ class FinancialSummaryView(APIView):
 
             raise PermissionDenied("Accès refusé.")
         return Response(reservation_financials(reservation))
+
+
+class DashboardView(APIView):
+    """Tableau de bord interne : locations à venir, CA hors caution, impayés, stock critique."""
+
+    permission_classes = [IsInternalStaff]
+
+    def get(self, request):
+        return Response(dashboard_metrics())
