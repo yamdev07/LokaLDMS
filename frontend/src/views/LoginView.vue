@@ -51,7 +51,7 @@ async function submit() {
           </span>
         </li>
       </ul>
-      <p class="partner">LDMS — <em>Votre partenaire événementiel</em></p>
+      <p class="partner">Louange Divine — <em>Événementiel &amp; Commerce</em></p>
     </aside>
 
     <!-- Formulaire -->

@@ -2,11 +2,11 @@
    LokaLDMS — système de style (bleu marine, or, blanc)
    ============================================================ */
 :root {
-  --navy: #13294b;
-  --navy-700: #1c3a66;
-  --navy-500: #2b4e84;
-  --gold: #c8a04e;
-  --gold-600: #b08a39;
+  --navy: #0b2050;
+  --navy-700: #07163c;
+  --navy-500: #1b3d80;
+  --gold: #dca637;
+  --gold-600: #ad7a21;
   --ink: #1f2733;
   --muted: #6b7686;
   --line: #e4e8ef;
@@ -21,8 +21,8 @@
   --info-bg: #e9eef7;
   --radius: 10px;
   --radius-sm: 7px;
-  --shadow: 0 1px 2px rgba(19, 41, 75, 0.06), 0 6px 20px rgba(19, 41, 75, 0.06);
-  --shadow-sm: 0 1px 2px rgba(19, 41, 75, 0.08);
+  --shadow: 0 1px 2px rgba(11, 32, 80, 0.06), 0 6px 20px rgba(11, 32, 80, 0.07);
+  --shadow-sm: 0 1px 2px rgba(11, 32, 80, 0.08);
   --font: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
 }
 
@@ -267,7 +267,7 @@ input:focus, select:focus, textarea:focus {
   font-weight: 700;
 }
 .tile-blue { background: linear-gradient(135deg, #3b5bdb, #5c7cfa); }
-.tile-gold { background: linear-gradient(135deg, #c8a04e, #b0822e); }
+.tile-gold { background: linear-gradient(135deg, #e3b954, #b07d22); }
 .tile-purple { background: linear-gradient(135deg, #6f46d8, #9775fa); }
 .tile-teal { background: linear-gradient(135deg, #0ca678, #1fc08a); }
 
@@ -345,8 +345,8 @@ input:focus, select:focus, textarea:focus {
 .price small { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
 
 /* dégradés par catégorie (fond visuel sans photo) */
-.media-1 { background: linear-gradient(135deg, #1c3a66, #2b4e84); }
-.media-2 { background: linear-gradient(135deg, #b0822e, #d8b35c); }
+.media-1 { background: linear-gradient(135deg, #1b3d80, #0a1d49); }
+.media-2 { background: linear-gradient(135deg, #ab7a24, #e3c069); }
 .media-3 { background: linear-gradient(135deg, #6f46d8, #9775fa); }
 .media-4 { background: linear-gradient(135deg, #0ca678, #20c997); }
 .media-5 { background: linear-gradient(135deg, #c0392b, #e05a4b); }

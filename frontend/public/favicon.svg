@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect width="48" height="48" rx="11" fill="#13294b"/>
-  <polyline points="8,36 21,15 31,29" fill="none" stroke="#c8a04e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="21,29 31,15 40,36" fill="none" stroke="#f4f6fb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3d579"/>
+      <stop offset="0.5" stop-color="#dca637"/>
+      <stop offset="1" stop-color="#a9771f"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="11" fill="#0b2050"/>
+  <text x="6" y="35" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" letter-spacing="-3" fill="#ffffff">LD</text>
+  <path d="M4,34 C16,25 32,27 46,15 L46,20 C33,30 16,37 6,39 Z" fill="url(#g)"/>
 </svg>
