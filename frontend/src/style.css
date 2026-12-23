@@ -199,3 +199,190 @@ input:focus, select:focus, textarea:focus {
   display: inline-block;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============================================================
+   Composants de la maquette (tuiles, onglets, chips, cartes…)
+   ============================================================ */
+
+/* ---------- En-tête de section (titre + action) ---------- */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.page-head .sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+.page-head h1 { margin: 0; }
+
+/* ---------- Bouton « pilule » (sélecteur de période) ---------- */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.pill-btn:hover { background: #f1f4f9; }
+
+/* ---------- Tuiles statistiques colorées ---------- */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.tile-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.2);
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+.tile-val { font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+.tile-label { font-size: 0.86rem; opacity: 0.92; margin-top: 3px; }
+.tile-trend {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.tile-blue { background: linear-gradient(135deg, #3b5bdb, #5c7cfa); }
+.tile-gold { background: linear-gradient(135deg, #c8a04e, #b0822e); }
+.tile-purple { background: linear-gradient(135deg, #6f46d8, #9775fa); }
+.tile-teal { background: linear-gradient(135deg, #0ca678, #1fc08a); }
+
+/* ---------- Pastille icône (sur fond clair) ---------- */
+.ico-chip {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--info-bg);
+  color: var(--navy);
+}
+.ico-chip.gold { background: var(--warn-bg); color: var(--gold-600); }
+.ico-chip.teal { background: var(--success-bg); color: var(--success); }
+
+/* ---------- Pastille de tendance ---------- */
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--success);
+}
+.trend.down { color: var(--danger); }
+
+/* ---------- Onglets (soulignés) ---------- */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab {
+  padding: 11px 18px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--navy); }
+.tab.active { color: var(--navy); border-bottom-color: var(--gold); }
+
+/* ---------- Chips (filtres pilule) ---------- */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip:hover:not(.active) { background: #f0f3f8; }
+.chip.active { background: var(--gold); border-color: var(--gold); color: #1a1405; }
+
+/* ---------- Carte produit (catalogue) ---------- */
+.prod { display: flex; flex-direction: column; overflow: hidden; }
+.prod-media {
+  height: 150px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  position: relative;
+}
+.prod-media img { width: 100%; height: 100%; object-fit: cover; }
+.prod-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.prod-cat { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.prod-title { font-weight: 650; color: var(--navy); font-size: 0.98rem; }
+.price { color: var(--gold-600); font-weight: 800; font-size: 1.05rem; }
+.price small { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+
+/* dégradés par catégorie (fond visuel sans photo) */
+.media-1 { background: linear-gradient(135deg, #1c3a66, #2b4e84); }
+.media-2 { background: linear-gradient(135deg, #b0822e, #d8b35c); }
+.media-3 { background: linear-gradient(135deg, #6f46d8, #9775fa); }
+.media-4 { background: linear-gradient(135deg, #0ca678, #20c997); }
+.media-5 { background: linear-gradient(135deg, #c0392b, #e05a4b); }
+.media-6 { background: linear-gradient(135deg, #2b6cb0, #4c9ad6); }
+
+/* ---------- Ligne événement (avec vignette) ---------- */
+.ev-row { display: flex; gap: 12px; align-items: center; padding: 12px 0; }
+.ev-row + .ev-row { border-top: 1px solid var(--line); }
+.ev-thumb {
+  width: 54px; height: 54px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center; color: #fff;
+}
+.ev-main { flex: 1; min-width: 0; }
+.ev-title { font-weight: 650; color: var(--navy); }
+.ev-meta { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+
+/* ---------- Avatar ---------- */
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--navy); color: #fff;
+  display: grid; place-items: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0;
+}
+
+/* ---------- Champ de recherche (topbar) ---------- */
+.search {
+  display: flex; align-items: center; gap: 8px;
+  background: #f1f4f9; border: 1px solid transparent; border-radius: 999px;
+  padding: 7px 14px; color: var(--muted); flex: 1; max-width: 420px;
+}
+.search input { border: none; background: none; padding: 0; font-size: 0.88rem; }
+.search input:focus { outline: none; box-shadow: none; }
+.search:focus-within { border-color: var(--navy-500); background: #fff; }
+
+@media (max-width: 1100px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .tiles { grid-template-columns: 1fr; }
+}
