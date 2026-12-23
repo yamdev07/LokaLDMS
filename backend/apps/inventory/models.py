@@ -72,7 +72,13 @@ class StockMovement(models.Model):
     type = models.CharField(max_length=20, choices=Type.choices)
     quantity = models.IntegerField("quantité")
     reason = models.TextField("motif", blank=True)
-    # Lien vers la réservation (ajouté avec le module logistique sorties/retours).
+    reservation = models.ForeignKey(
+        "reservations.Reservation",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="stock_movements",
+    )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

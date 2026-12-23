@@ -28,7 +28,7 @@ def _take_from(stock: Stock, buckets: list[str], qty: int) -> None:
 
 @transaction.atomic
 def apply_movement(
-    *, stock: Stock, type: str, quantity: int, reason: str = "", actor=None
+    *, stock: Stock, type: str, quantity: int, reason: str = "", actor=None, reservation=None
 ) -> StockMovement:
     """Applique un mouvement et met à jour les buckets de façon atomique."""
     stock = Stock.objects.select_for_update().get(pk=stock.pk)
@@ -68,7 +68,8 @@ def apply_movement(
 
     stock.save()
     return StockMovement.objects.create(
-        stock=stock, type=type, quantity=quantity, reason=reason, actor=actor
+        stock=stock, type=type, quantity=quantity, reason=reason,
+        actor=actor, reservation=reservation,
     )
 
 
